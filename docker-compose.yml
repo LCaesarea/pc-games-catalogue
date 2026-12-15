@@ -43,7 +43,7 @@ services:
       - ./cms/package.json:/opt/package.json
       - ./cms/package-lock.json:/opt/package-lock.json
       - ./cms/.env:/opt/app/.env
-      - ./cms/public/uploads:/opt/app/public/uploads
+      # - ./cms/public/uploads:/opt/app/public/uploads
       # ASSIGNMENT 2: lets `strapi export --file seed/a2-content` inside the
       # container write into cms/seed on disk, so the export can be committed,
       # and lets `strapi import --file seed/a2-content.tar.gz` read it back.
@@ -106,6 +106,26 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
+
+    networks:
+      - inft3102
+
+  # -------------------------------------------------------------------------
+  # ASSIGNMENT 3 — THE SERVICE
+  # -------------------------------------------------------------------------
+  playercount:
+    # NO container_name. A fixed name allows exactly one container, and
+    # `docker compose up -d --scale playercount=3` has to create three.
+    build: ./services/playercount
+
+    # A RANGE OF THREE HOST PORTS onto the one port inside the container.
+    # Docker hands 4000, then 4001, then 4002 to the copies as they start, so
+    # all three are reachable at once and each can be asked for its instance.
+    ports:
+      - "4000-4002:4000"
+
+    # Quoted on purpose. Unquoted, YAML reads no as the boolean false.
+    restart: "no"
 
     networks:
       - inft3102

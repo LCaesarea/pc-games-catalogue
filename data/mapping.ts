@@ -1,7 +1,13 @@
-// The only code that reads properties of Strapi response types.
-import type { Game, Release } from "./types";
+// mapping.ts — the border between what the back ends return and what the
+// application uses.
+//
+// This is the only file in the project allowed to read a field of a Strapi or
+// playercount response. Everything else works with the types in types.ts. If
+// Strapi renames a field tomorrow, this is the file that changes.
+import type { Game, PlayerCount, PlayerCountReport, Release } from "./types";
 import { STRAPI_URL } from "./strapi";
 import type { StrapiGame, StrapiRelease } from "./strapi";
+import type { ServicePlayerRow, ServicePlayersResponse } from "./playercount";
 
 export function toGame(entry: StrapiGame): Game {
   const game: Game = {
@@ -37,5 +43,24 @@ export function toRelease(entry: StrapiRelease): Release {
     title: entry.title,
     date: entry.date,
     note: entry.note,
+  };
+}
+
+export function toPlayerCount(row: ServicePlayerRow): PlayerCount {
+  return {
+    slug: row.slug,
+    // The service calls these "now" and "peak24h"; the application calls them
+    // playersNow and peakToday. Renaming here is what keeps the service's field
+    // names out of every page and component.
+    playersNow: row.now,
+    peakToday: row.peak24h,
+  };
+}
+
+export function toPlayerCountReport(body: ServicePlayersResponse): PlayerCountReport {
+  return {
+    counts: body.players.map(toPlayerCount),
+    servedBy: body.instance,
+    takenAt: body.servedAt,
   };
 }

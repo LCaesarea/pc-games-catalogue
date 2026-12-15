@@ -1,4 +1,17 @@
-// The only place that knows Strapi's address and the shape of its responses.
+// strapi.ts — the only place that knows Strapi's address and the shape of its
+// answers. Everything above data/ works with the application's own types.
+//
+// Three rules this file exists to keep:
+//
+//  1. The address comes from the environment and has no fallback. A hard-coded
+//     "http://localhost:1337" tucked in as a default is the kind of thing that
+//     silently works on one machine and fails on another, so a missing setting
+//     throws an error naming the setting and the file instead.
+//  2. Every fetch checks response.ok. fetch does not throw on 403 or 500 — it
+//     returns a Response with ok: false — so without this check a failure would
+//     arrive as "undefined is not iterable" somewhere far away.
+//  3. The response types below were written by reading the real JSON, not from
+//     memory and not with `any`. If Strapi's shape changes, TypeScript says so.
 
 const configured = process.env.STRAPI_URL;
 

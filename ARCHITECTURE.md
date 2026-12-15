@@ -2,213 +2,272 @@
 
 ## 1. Group 10
 
-| Name |
-|Ackeem Thomas|
+| Name | Student number |
+|---|---|
+| Ackeem Thomas | 100807236 |
 
-
-This is a group of one: I built and presented all of it.
+A group of one: I built and presented all of it.
 
 ## 2. Application
 
-A catalogue of about 300 PC games from the last ten years, built for players deciding what to play next. Each entry has a title, release year, genre tags, whether it supports co-op, a short description, an editor's rating and a cover image. There is also a "new releases" list. I am the only editor: the game catalogue changes a few times a month and the releases list changes weekly. The content now lives in Strapi (running in Docker) and the Next.js app fetches it.
+A catalogue of 300 PC games from the last ten years, for players deciding what to play next. Each game has a title, release year, genre tags, whether it supports co-op, a short description, an editor's rating out of ten and a cover image. A separate release calendar tracks what is out now and what is coming. The catalogue lives in Strapi, which I edit a few times a month. One thing on the site does not come from Strapi: how many people are playing each game right now. That changes every minute, so it comes from `playercount`, a small service of my own in a third container.
 
 ## 3. Route Map
 
-| Route | What it shows | Strategy | When it asks Strapi | Why this moment | What it costs you | Proven by |
+| Route | What it shows | Strategy | Revalidate | Asks Strapi | Asks my service | Proven by |
 |---|---|---|---|---|---|---|
-| `/` | Home page: links, the game count, and the three nearest releases | Static | Once, at build time, for both collections | Neither the count nor the calendar changes between my edits, and both are identical for every visitor. | Stale until the next build; the build now fails if Strapi is not running. | Produced-at time equals the build time and does not change on reload. Publishing a change to a release in Strapi leaves this page showing the old value while `/new-releases` shows the new one; a rebuild brings both into line. |
-| `/games` | Every game with its cover | Static | Once, at build time | Changes a few times a month, on my schedule, identical for every visitor. | A game I publish in Strapi does not appear until I rebuild. | Produced-at time is fixed across reloads; stopping Strapi after the build does not break the page. |
-| `/new-releases` | Games out now and coming up, based on today's date | Server-side | On every request | "Out now" versus "coming up" depends on today's date, which a build cannot know, and releases change weekly. | A server renders it on every request, and Strapi must be running for every visit. | Produced-at time changes on every reload; stopping Strapi makes the page fail while the static routes keep working. |
-| `/search` | Filter games by title, genre or co-op | Static (page) + client-side filtering | Once, at build time | The catalogue is the same for every visitor, so the server page fetches it at build and passes it as props; only the filtering depends on the visitor. | The whole catalogue (about 300 entries) ships in the page for every visitor. | Produced-at time is fixed; View Source contains the games; typing in the filters changes the results with no network request to Strapi. |
-| `/wishlist` | A visitor's saved games | Static (page) + client-side selection | Once, at build time | The catalogue is shared; which games are saved is per visitor and lives in `localStorage`. | Empty until JavaScript runs; saves live in one browser only. | Produced-at time is fixed; View Source shows only "Loading your wishlist…"; a second browser shows an empty list. |
+| `/` | Hero, catalogue totals and the three nearest releases | Static | 3600 (prints as `1h`) | At build, then at most once an hour on the first visit after the window | Never | Produced-at does not move on reload; `x-nextjs-cache: HIT`, then `STALE` on the first reload after the hour |
+| `/games` | All 300 games, A to Z, with covers | Static | 3600 (prints as `1h`) | At build, then at most once an hour on the first visit after the window | Never | Produced-at does not move on reload; Strapi's terminal prints nothing while reloading |
+| `/search` | Filter the catalogue by title, genre or co-op | Static | 3600 (prints as `1h`) | At build, then at most once an hour on the first visit after the window | Never | Produced-at does not move; View Source contains the games; typing filters with no request |
+| `/wishlist` | The games this visitor saved, with live player counts | Static | 3600 (prints as `1h`) | At build, then at most once an hour on the first visit after the window | Never on the server. The browser calls `/api/playercount` every 30 s | Produced-at does not move; View Source shows "Loading your wishlist…"; the Network tab shows the browser's own calls |
+| `/new-releases` | Out now and coming up, against today's date | Server-side | – | On every request | Never | Produced-at changes on every reload; Strapi prints one `GET /api/releases` per reload |
+| `/now-playing` | The 48 highest-rated games ranked by players right now | Server-side | – | On every request, for titles and covers | On every request | Produced-at changes on every reload; the counts move; the page names the `instance` that answered |
+| `/api/playercount` | Route handler: the service's JSON for a list of slugs | Route handler | – | Never | On every call that misses its cache window | `curl` shows `cache-control: public, max-age=15, s-maxage=30` and an `instance` in the body |
 
-Route table printed by `npm run build`
+Route table printed by `npm run build` on the tagged commit:
 
 ```
-Route (app)
-┌ ○ /
+Route (app)           Revalidate  Expire
+┌ ○ /                         1h      1y
 ├ ○ /_not-found
-├ ○ /games
+├ ƒ /api/playercount
+├ ○ /games                    1h      1y
 ├ ƒ /new-releases
-├ ○ /search
-└ ○ /wishlist
+├ ƒ /now-playing
+├ ○ /search                   1h      1y
+└ ○ /wishlist                 1h      1y
+
 
 ○  (Static)   prerendered as static content
 ƒ  (Dynamic)  server-rendered on demand
 ```
 
-Navigation model: single-page application. Every link between routes uses `<Link>` from `next/link`, with no exceptions. This is separate from the rendering choices above.
+Navigation model: single-page application. Every link between routes uses `<Link>` from `next/link`, with no exceptions.
 
-## 4. Changes Since Report 2
+## 4. Changes Since Report 3
 
-| What Report 2 said | What I built | Why it changed |
+| What Report 3 said | What I built | Why it changed |
 |---|---|---|
-| `/wishlist` is client-side. | `/wishlist` is a static page: a server page fetches the games from Strapi at build and passes them to `WishlistPanel` as props. | The wishlist needs the game data to show anything, and a client component cannot call `data/` (`STRAPI_URL` is not `NEXT_PUBLIC_`). The browser-only part is now just the choice of which saved games to show. |
-| The route table had no "Produced at" on `/search` and `/wishlist`. | Both now show a "Produced at" line. | Both are static pages now, so the line proves it. |
-| ESLint configuration unchanged. | `package.json` `browserslist` gained `not op_mini all`. | `eslint-plugin-compat` rejected `fetch` in `data/strapi.ts` because Opera Mini does not support it. Opera Mini is not a target for this site, and the check still covers every other browser. |
-| Seed the 300 games by hand in the admin. | A script, `seed-tools/seed.mjs`, creates the entries and uploads the covers through Strapi's REST API, and the result is committed as a Strapi export. | Entering 300 games and covers by hand is not realistic; the script is safe to run twice, and the export means a fresh clone needs one import command. |
-| Nothing said about where the CMS project lives. | The Lesson 4.1 `cms/` folder and `docker-compose.yml` are committed to this repository unchanged, except for the `- ./cms/seed:/opt/app/seed` volume the assignment asks for, and `cms/src/api/` now holding the two content types. | A clone has to come up on its own: `docker compose up -d --build`, import, run. Nothing is copied in by hand. |
-| Strapi in Docker with Postgres, full stop. | Docker with Postgres stays the way the project is built and marked. The same CMS also runs on SQLite with `npm run cms`, for days when Docker is in the way. | The SQLite route changes no committed file: the driver is installed into `cms/node_modules` with `npm install --no-save`, and the database file sits in `cms/.tmp`, which git ignores. The same export loads into either, because an export holds entries, images and permissions rather than anything database-specific. |
-| Games had no images. | Each game has a `cover` (Media, single image), shown with `next/image`. | Assignment 2 requires at least one Strapi image rendered with Strapi's own width and height. |
-| The home page showed only a game count. | It also lists the three nearest releases. | Report 2 left every release on one route, so no single entry appeared on both a static and a server-side page. Publishing an edit now shows the difference between the two strategies on the same entry, which is what the demonstration has to prove. |
+| The setting is `PLAYERS_URL`. | `PLAYERCOUNT_SERVICE_URL`. | Assignment 3 requires the form `<NAME>_SERVICE_URL`, and the name should be the service's. |
+| The route handler lives at `/api/players`. | `/api/playercount`, in `app/api/playercount/route.ts`. | Assignment 3 requires `app/api/<name>/route.ts`, and the service is called `playercount`. |
+| `data/players.ts` holds the page-facing function. | `data/playercount.ts` holds the address, the response types and `getPlayerCounts()`. | Assignment 3 asks for the function to live in a file named after the service. One file, not two. |
+| A new `components/PlayerCount.tsx` renders one count. | The count renders inside `GameCard`, and a new `components/PlayerBoard.tsx` renders the `/now-playing` leaderboard. | A component that renders one number earned nothing on its own. The board, which Report 3 did not foresee, is what `/now-playing` actually needed. |
+| Nothing about the look of the site. | The whole interface was redesigned: a dark theme, a card grid with cover art, a leaderboard, rating chips and genre pills. `app/globals.css`, `app/layout.tsx`, `SiteNav`, `ReleaseList` and `SearchPanel` all changed for that reason alone. | The catalogue had to look like something a player would use. Every rule is still scoped under `.pcg`, and the navigation model is unchanged. |
+| Covers as they were in Assignment 2 (480 × 640). | Covers regenerated as original 600 × 900 artwork. | The flat placeholders undercut the redesign. They are generated art, not any real game's cover. It moves the image measurement in Section 10, so both the before and after figures were taken against this same artwork. |
+| The transferred cover would fall about a quarter, from 8.3 KB to 6.0 KB. | It fell 58%, from 27.5 KB to 11.6 KB. | The direction was right and the mechanism was exactly as predicted. The magnitude is larger because the covers are taller now, so the 640-wide file the old `sizes` forced is heavier than it was in Report 3. |
+| The route table would print `3600`. | It prints `1h`. | Corrected after the Report 3 feedback. The Revalidate column converts the number to a duration, so the figure in the build output never matches the one in the source. Section 3 now records both. |
+| Section 5 argued against the `100vw` branch without saying what replaces it. | Section 10 names the replacement string in full and gives the CSS box each branch describes. | Corrected after the same feedback. An argument against a value is not a plan until the new value is written down. |
+| A slug the service does not know comes back as `null`. | A slug the service cannot *read* comes back as `null`. | The service holds no catalogue — it computes a count from any well-formed slug — so "does not know" could only mean a slug it cannot parse. Keeping the catalogue out of the service is what lets a fourth copy be added with no answer changing. |
 
-Everything else (content model, `data/strapi.ts` plus `data/mapping.ts`, two `next.config.ts` settings, paging in batches of 100) is as Report 2 planned.
+## 5. Content Model and Service Contract
 
-## 5. Content Model
+The Strapi content types are unchanged from Assignment 2: **Game** (`slug`, `title`, `year`, `genres`, `coop`, `rating`, `description`, `cover`) with 300 published entries, and **Release** (`code`, `title`, `date`, `note`) with 6 published entries. The Public role still has `find` and `findOne` only, for both.
 
-Both types were made in the Content-Type Builder; the `schema.json` files are committed under `cms/src/api/`.
+**The service.** `playercount`, in `services/playercount/`, listening on port 4000 inside its container. It owns how many people are playing each game right now and that game's 24-hour peak. That does not belong in Strapi: the number changes every minute, nobody authors or reviews it, and there is nothing to draft, publish or unpublish. Publishing it through Strapi would mean 300 published updates a minute, each creating a revision, and a static page would still show whatever value existed when it was built.
 
-**Game** (`cms/src/api/game/content-types/game/schema.json`)
+| Address | Query parameters | Example answer | Status codes |
+|---|---|---|---|
+| `GET /health` | None | `{"status":"ok","service":"playercount","instance":"7b3f0c1a4e55","uptimeSeconds":812}` | 200 |
+| `GET /players` | `slugs` — required, slugs separated by commas, at most 50 | `{"players":[{"slug":"hades","now":877,"peak24h":1786}],"instance":"7b3f0c1a4e55","servedAt":"2026-12-06T06:31:35.717Z"}` | **200** with the list. **400** when `slugs` is missing or empty, or holds more than 50, with a body naming the parameter and giving an example. A slug the service cannot read comes back inside a 200 with `"now": null`, so one bad slug does not cost the other 49. |
 
-| Field | Type | Required |
-|---|---|---|
-| `slug` | Text (short), unique | yes |
-| `title` | Text (short) | yes |
-| `year` | Number (integer) | yes |
-| `genres` | Text (short), comma-separated, e.g. `Action, Roguelike` | yes |
-| `coop` | Boolean | yes |
-| `rating` | Number (decimal) | yes |
-| `description` | Text (long) | yes |
-| `cover` | Media (single image) | no |
-
-**Release** (`cms/src/api/release/content-types/release/schema.json`)
-
-| Field | Type | Required |
-|---|---|---|
-| `code` | Text (short), unique | yes |
-| `title` | Text (short) | yes |
-| `date` | Date | yes |
-| `note` | Text (short) | yes |
-
-`code` replaces A1's `id` because Strapi reserves `id`; `toRelease()` maps it back.
-
-Both types were moved in full: Game (300 entries, each with a cover image) and Release (6 entries), 306 in all, and every one of them is Published — nothing is left as a draft. The Public role has `find` and `findOne` only, for both types, and nothing else. Because `cover` is a media field, requests ask for it with `populate=cover`.
-
-`data/` no longer holds any content: `data/games.ts` and `data/releases.ts` are functions that fetch, and the arrays that used to sit in them are gone. The entries are committed as a Strapi export at `cms/seed/a2-content.tar.gz`, which carries the entries, the uploaded images and the role permissions.
+Every successful answer carries `instance`, set from `os.hostname()`. Inside a container that is the container's id, so each of the three copies reports a different value.
 
 ## 6. Integration
 
-`data/` is the only code that knows about Strapi:
+| `data/` function | Signature | Mapping function | Routes that call it |
+|---|---|---|---|
+| `getGames` | `(): Promise<Game[]>` | `toGame` | `/`, `/games`, `/search`, `/wishlist`, `/now-playing` |
+| `getGenres` | `(games: Game[]): string[]` | — | `/`, `/search` |
+| `getReleases` | `(): Promise<Release[]>` | `toRelease` | `/`, `/new-releases` |
+| `getPlayerCounts` | `(slugs: string[]): Promise<PlayerCountReport>` | `toPlayerCount`, `toPlayerCountReport` | `/now-playing` |
+| `fetchPlayers` | `(slugs: string[]): Promise<ServicePlayersResponse>` | — (the handler passes the answer through whole) | `app/api/playercount/route.ts` |
 
-| File | Role |
-|---|---|
-| `data/strapi.ts` | Reads `STRAPI_URL` (throws a named error if missing, no fallback), the exported response types (written from the real JSON, no `any`), and `fetchAllPages()`. |
-| `data/mapping.ts` | `toGame()` (splits `genres`, builds `cover` from Strapi's `url`, `width`, `height`, `alternativeText`) and `toRelease()` (`code` becomes `id`). The only code that reads a property of a Strapi response type. |
-| `data/games.ts`, `data/releases.ts` | `getGames()`, `getGenres(games)`, `getReleases()`. Return the app's own `Game` / `Release` types. |
+`data/playercount.ts` is the only file that knows the service's address. It reads `PLAYERCOUNT_SERVICE_URL` from `.env.local`, throws a named error when it is missing — no fallback address — and exports the value so the route handler reads it the same way instead of reaching for `process.env` a second time. Every `fetch` is called with the address only, checks `response.ok`, and throws naming the address and the status. `toPlayerCount` renames the service's `now` and `peak24h` to `playersNow` and `peakToday`, which is what keeps the service's field names out of every page and component.
 
-Every `fetch` is called with the address only, checks `response.ok`, and throws naming the address and status. Strapi returns at most 100 entries per page — `maxLimit` in `cms/config/api.ts` — so `fetchAllPages()` loops until `pageCount`, with `sort[0]=slug` so the pages do not shuffle between requests. Asking for more proves the ceiling: `http://localhost:1337/api/games?pagination[pageSize]=101` answers with `"pageSize": 100` and `"pageCount": 3`, which is the 300 games in three requests that Report 2 predicted.
+**The route handler.** `app/api/playercount/route.ts`, at `/api/playercount`, taking the same `slugs` parameter and passing it to the service. It answers:
 
-`STRAPI_URL` lives in `.env.local` (not `NEXT_PUBLIC_`); `.env.example` holds the one line `STRAPI_URL=http://localhost:1337`. Because of that, client components cannot call `data/`: the server pages `/search` and `/wishlist` fetch and pass `games` down as props.
+- **200** with the service's JSON, `instance` included, and `Cache-Control: public, max-age=15, s-maxage=30`.
+- **400** when `slugs` is missing, answered here without troubling the service, with `Cache-Control: no-store`.
+- **503** when the service cannot be reached, with a body naming the problem and `Cache-Control: no-store`, so nothing caches an outage.
 
-| File | What changed and why |
-|---|---|
-| `app/page.tsx` | Now `async`, and awaits both `getGames()` and `getReleases()` in one `Promise.all`. The three nearest releases are listed here as well as on `/new-releases`, so one entry can be seen on a static route and a server-side route at the same time. |
-| `app/games/page.tsx` | Now `async`; the first card gets `priority` because its cover is the likely-largest image above the fold. |
-| `app/new-releases/page.tsx` | Now `async`; still `force-dynamic`. |
-| `app/(tools)/search/page.tsx` | Now an `async` server page that fetches the games and genres and passes them to `SearchPanel`; gained a "Produced at" line. |
-| `app/(tools)/wishlist/page.tsx` | Same pattern, passing `games` to `WishlistPanel`; gained a "Produced at" line. |
-| `components/GameCard.tsx` | Shows the cover with `next/image`, using Strapi's width and height; `priority` is optional. |
-| `components/SearchPanel.tsx` | Takes `games` and `genres` as props instead of calling `data/`, so the "Loading search…" placeholder and `useIsClient` are gone. |
-| `components/WishlistPanel.tsx` | Takes `games` as props instead of calling `getGames()` in the browser. |
-
-## 7. Images and Performance
-
-Covers are a Strapi media field. `GameCard` renders them with `next/image` using Strapi's own `width` and `height`. `next.config.ts` has `remotePatterns` for `http://localhost:1337/uploads/**` and `dangerouslyAllowLocalIP: true`, each with a comment (the second explains why it is wrong on a deployed site).
-
-`priority` (the likely-largest image per route): `/games` and `/search` give it to the first cover. `/` and `/new-releases` show no images, so they have none. `/wishlist` renders its cards only after JavaScript runs, so there is no above-the-fold image in the delivered HTML and no `priority`.
-
-Lighthouse: measured in an incognito Chrome window against `npm start` (after deleting `.next` and running `npm run build`), three runs per route, median reported.
-
-| Route | Run 1 | Run 2 | Run 3 | Median |
-|---|---|---|---|---|
-| `/games` | [ ] | [ ] | [ ] | [ ] |
+The browser is what calls it: `WishlistPanel` polls it every 30 seconds for the games this visitor saved, since only the browser knows which those are. No page or server component on this site fetches this site.
 
 
-## 8. Components and Layouts
+| File | Changed for | What changed |
+|---|---|---|
+| `app/api/playercount/route.ts` | the service | New. The browser's door to `playercount`, with the chosen `Cache-Control` label and the 400 and 503 answers. |
+| `app/now-playing/page.tsx` | the service | New. Server-side route; asks Strapi for the 48 highest-rated games and the service for their counts. |
+| `components/PlayerBoard.tsx` | the service | New. Renders the leaderboard, the relative bars and the `instance` that answered. |
+| `components/WishlistPanel.tsx` | the service | Polls `/api/playercount` through `useLiveCounts` and shows a live count on each saved game. Also restyled. |
+| `app/page.tsx` | the schedule, and the redesign | Gained `export const revalidate = 3600`, and the hero and totals block. |
+| `app/games/page.tsx` | the schedule | Gained `export const revalidate = 3600`; the heading now states the count. |
+| `app/(tools)/search/page.tsx` | the schedule | Gained `export const revalidate = 3600` and the reworded Produced-at line. |
+| `app/(tools)/wishlist/page.tsx` | the schedule | The same two changes. |
+| `components/GameCard.tsx` | `sizes` and `priority`, and the redesign | `sizes` now matches the CSS box (Section 10). Gained the rating chip, genre pills, the cover frame and an optional live count. |
+| `app/globals.css` | the redesign | Rewritten: dark theme, the card grid whose breakpoints `sizes` describes, the leaderboard, the toolbar, chips and pills. Still entirely scoped under `.pcg`. |
+| `app/layout.tsx` | the redesign | Added the centred `.shell` wrapper, and the body background and margin as inline style, because a rule on `body` would break the `.pcg` scoping. |
+| `components/SiteNav.tsx` | the redesign | A brand mark and pill links, plus the `/now-playing` link. Still `next/link` only. |
+| `components/ReleaseList.tsx` | the redesign | Rows with a month-and-day badge instead of a plain list. |
+| `components/SearchPanel.tsx` | the redesign | The filters became a toolbar; the result count moved out of the grid. |
+| `app/(tools)/layout.tsx` | comments | Explains why the folder name is in brackets and why only these two routes get the banner. No behaviour change. |
+| `app/new-releases/page.tsx` | comments | Explains why it cannot be static and why `revalidate` must never sit beside `force-dynamic`. No behaviour change. |
+| `components/PageHeader.tsx` | comments | A header comment only. |
+| `components/ProducedAt.tsx` | comments | Explains what the line proves on a static route versus a server-side one. No behaviour change. |
+| `components/WishlistButton.tsx` | comments | Explains why it is a client component and why it starts disabled. No behaviour change. |
+
+Nineteen files, but only eleven of them changed behaviour: five for the service and the schedule, one for `sizes`, five for the redesign. The other eight gained explanatory comments and nothing else, which is why their line counts are small.
+
+Report 3 predicted eight of the behavioural changes. It named `components/PlayerCount.tsx`, which I did not build, and did not foresee `components/PlayerBoard.tsx` or any of the files that changed for the redesign. Section 4 records both.
+
+## 7. Rendering Schedules
+
+`export const revalidate = 3600` on `/`, `/games`, `/search` and `/wishlist`. The number is how out of date those pages are allowed to be. The catalogue changes a few times a month and the release calendar weekly, so most hours contain no change at all; what a reader loses from an hour-old page is a game I published in the last hour, which is nothing they act on. 60 would rebuild unchanged pages hundreds of times a day for no gain. 86400 would mean publishing on Monday morning and not seeing it until Tuesday, slower than my own editing. The route table prints `1h` for exactly those four routes.
+
+A schedule is not a timer: nothing happens at 3600 seconds unless somebody arrives. The first visitor after the window is served the stale copy and starts the rebuild behind them — their response header reads `x-nextjs-cache: STALE` — and the reload after that reads `HIT` and shows the new content. The visitor who triggers the rebuild is never the one who sees it.
+
+No route of mine asks the service during `npm run build`. Both routes that use it are `force-dynamic`, so the build never needs `playercount` running — only Strapi.
+
+| Route | If Strapi is stopped | If my service is stopped |
+|---|---|---|
+| `/` | The build fails on the first static route. A site already running keeps serving the last copy it made, and the hourly rebuild quietly fails. | Nothing. |
+| `/games` | The same. | Nothing. |
+| `/search` | The same. | Nothing. |
+| `/wishlist` | The same. | The page and the saved games still render; each live count shows a dash and the panel says the counts are unavailable. |
+| `/new-releases` | The build succeeds. Every visitor gets an error page. | Nothing. |
+| `/now-playing` | The build succeeds. Every visitor gets an error page. | The build succeeds. Every visitor gets an error page. |
+| `/api/playercount` | Nothing. | Every caller gets a 503 with a body naming the problem. |
+
+## 8. Cache-Control Labels
+
+Measured from `npm start` on the tagged commit, in the DevTools Network tab under Response Headers.
+
+| Request | Cache-Control | Notes |
+|---|---|---|
+| `/` | `s-maxage=3600, stale-while-revalidate=31532400` | `x-nextjs-cache: HIT` |
+| `/games` | `s-maxage=3600, stale-while-revalidate=31532400` | `x-nextjs-cache: HIT` |
+| `/search` | `s-maxage=3600, stale-while-revalidate=31532400` | `x-nextjs-cache: HIT` |
+| `/wishlist` | `s-maxage=3600, stale-while-revalidate=31532400` | `x-nextjs-cache: HIT` |
+| `/new-releases` | `private, no-cache, no-store, max-age=0, must-revalidate` | no `x-nextjs-cache` header |
+| `/now-playing` | `private, no-cache, no-store, max-age=0, must-revalidate` | no `x-nextjs-cache` header |
+| `/api/playercount?slugs=…` (200) | `public, max-age=15, s-maxage=30` | the value I chose |
+| `/api/playercount` (400) | `no-store` | |
+| `/api/playercount` (503, service stopped) | `no-store` | |
+| `/_next/static/chunks/*.css` | `public, max-age=31536000, immutable` | the filename carries a content hash |
+
+**The value I chose, and why.** `public, max-age=15, s-maxage=30`. A player count is worth having for about a minute. Fifteen seconds in the visitor's own browser costs no accuracy worth caring about and stops a wishlist left open in a tab from asking again and again. Thirty seconds in a shared cache lets one stored answer serve everybody asking about the same slug list. Both failure answers are `no-store`, because a cached 503 would keep reporting an outage after the service came back.
+
+**What the `s` in `s-maxage` stands for.** Shared. It applies only to caches that serve many people — a CDN or a proxy — and is ignored by the browser's own private cache, which obeys `max-age`. That is why the two numbers can differ: one visitor's browser holds a copy for 15 seconds, a shared cache holds it for 30 because it is answering many people with it.
+
+**Why the scheduled routes' `s-maxage` is 3600.** I did not choose it. Next.js sets `s-maxage` to the `revalidate` value, so a shared cache stops serving its copy at exactly the moment the page itself becomes eligible for a rebuild. `stale-while-revalidate=31532400` is the remainder of the default one-year expiry, which is the cache's permission to serve the old copy while a fresh one is fetched.
+
+**The label did not change the route table.** I built with the three `Cache-Control` headers removed and again with them in place, and diffed the two route tables: identical, line for line.
+
+## 9. Scaling, CDN and Serverless
+
+```powershell
+PS D:\semester 5\pc-games-catalogue-a3> docker compose up -d --scale playercount=3
+[+] up 5/5
+ ✔ Container pc-games-catalogue-a3-playercount-1 Running                                                                                                                                      0.0s
+ ✔ Container strapi                              Running                                                                                                                                      0.0s
+ ✔ Container strapiDB                            Healthy                                                                                                                                      0.2s
+ ✔ Container pc-games-catalogue-a3-playercount-3 Started                                                                                                                                      0.8s
+ ✔ Container pc-games-catalogue-a3-playercount-2 Started
+docker compose up -d --scale playercount=1
+[+] up 5/5
+ ✔ Container strapi                              Running                                                                                                                                      0.0s
+ ✔ Container strapiDB                            Healthy                                                                                                                                      3.5s
+ ✔ Container pc-games-catalogue-a3-playercount-1 Running                                                                                                                                      0.0s
+ ✔ Container pc-games-catalogue-a3-playercount-2 Removed                                                                                                                                      3.5s
+ ✔ Container pc-games-catalogue-a3-playercount-3 Removed  
+```
+
+The three `instance` values I saw: `[ Container pc-games-catalogue-a3-playercount-1]`, `[Container pc-games-catalogue-a3-playercount-2]`, `[pc-games-catalogue-a3-playercount-3]`. 
+
+**Which copy the site uses, and the line that decides.** `PLAYERCOUNT_SERVICE_URL=http://localhost:4000` in `.env.local`. It names one address, so every request from the site goes to whichever copy Docker gave port 4000. The other two sit idle, reachable only if I open 4001 or 4002 myself.
+
+**Is the service stateless?** Yes, deliberately. A count is derived from the slug and the current minute through a seeded function, so every copy computes the same number for the same minute without sharing any storage, and the service keeps no catalogue of its own. A fourth copy could be added and no answer would change. The obvious alternative — holding a counter in memory and nudging it per request — would have made the three copies drift apart within minutes, so a visitor pressing refresh would watch the number jump as their requests landed on different copies.
+
+**The missing piece.** Nothing spreads requests across the three copies. That would be a load balancer in front of them — nginx, Traefik, or Compose's own round-robin DNS by service name. It would cost a fourth container to configure, run and health-check, and it becomes the single thing whose failure takes all three copies out at once.
+
+**Could a CDN sit in front of the service?** For the handful of games everyone looks at, yes: the answer changes once a minute, so a 30-second shared copy is right most of the time it is served. For one visitor's five saved games the cache key is close to unique, the hit rate collapses, and the CDN adds a hop while caching almost nothing. Worth it for popular lists, not in general.
+
+**Should it be serverless instead of a container that runs all the time?** Better: cost. The service does nothing between requests, so it would cost nothing while idle, and a launch-day spike would scale out without me sizing anything in advance. Worse: latency. A cold start of a second or so would land on a request whose entire purpose is to look live, and at low traffic a 30-second poll makes those cold starts frequent rather than rare.
+
+## 10. Images and Perceived Performance
+
+| Image | `sizes` | The CSS box it matches |
+|---|---|---|
+| Cover in `GameCard` (`/games`, `/search`, `/wishlist`) | `(max-width: 559px) 92vw, (max-width: 859px) 46vw, (max-width: 1159px) 31vw, 271px` | `.card-grid` is one column below 560 px, two to 860 px, three to 1160 px, then four inside the 1200 px `.shell`. At the widest, the content is 1152 px, three 20 px gaps leave 273 px a column, and the card's 1 px border leaves a **271 px** box. |
+| Thumbnail in `PlayerBoard` (`/now-playing`) | `56px` | `.board-row` gives the thumbnail a fixed 56 px column, and the image is drawn at `width: 56px`. |
+
+`priority`: the first cover on `/games`, the first result on `/search`, the first saved game on `/wishlist`, and the first thumbnail on `/now-playing` — the largest image on each of those routes. `/` and `/new-releases` show no images from Strapi, so neither has one.
+
+**Before and after.** Both measured from `npm start` after deleting `.next`, in the Network tab filtered to Img, on `/games` at a 1280 px viewport. Both runs used the same Strapi content, so the only difference is the code.
+
+| | `assignment2` tag | final commit |
+|---|---|---|
+| `as="image"` in View Page Source | 1 | 1 |
+| Widths offered in the preload `imagesrcset` | 640w and up | 256w and up |
+| Transferred size of that image | 27,536 bytes (640 w, WebP) | **11,580 bytes** (384 w, WebP) |
+
+The saving is 58%. The cause is the `sizes` value, not the artwork: Assignment 2's string began `(max-width: 600px) 100vw`, and because its smallest viewport percentage was 100, Next.js built the candidate list from device widths only, so the narrowest file on offer was 640 px wide — for a box 271 px wide. The string that replaces it is `(max-width: 559px) 92vw, (max-width: 859px) 46vw, (max-width: 1159px) 31vw, 271px`. Its smallest viewport percentage is 31, not 100, which lowers that floor and puts 256 and 384 px candidates on the list. The browser now takes the 384.
+
+## 11. Components and Layouts
 
 ```
-app/layout.tsx            (root layout: SiteNav + <main>, wraps every route)
+app/layout.tsx                        root layout: SiteNav + <main class="shell">
 ├── app/page.tsx                      /
 ├── app/games/page.tsx                /games
 ├── app/new-releases/page.tsx         /new-releases
-└── app/(tools)/layout.tsx            (nested layout: browser-tools banner)
+├── app/now-playing/page.tsx          /now-playing
+└── app/(tools)/layout.tsx            nested layout: the browser-tools banner
     ├── app/(tools)/search/page.tsx   /search
     └── app/(tools)/wishlist/page.tsx /wishlist
+
+app/api/playercount/route.ts          route handler, wrapped by no layout
 ```
 
-Components (`components/`): `SiteNav`, `PageHeader` (all routes), `ProducedAt` (all routes), `GameCard` (`/games`, `/search`, `/wishlist`), `ReleaseList` (`/`, `/new-releases`), `WishlistButton`, `SearchPanel`, `WishlistPanel`.
+| Component | Used by |
+|---|---|
+| `SiteNav` | the root layout, so every route |
+| `PageHeader` | `/games`, `/new-releases`, `/now-playing`, `/search`, `/wishlist` |
+| `ProducedAt` | every route except the handler |
+| `GameCard` | `/games`, `/search`, `/wishlist` |
+| `ReleaseList` | `/`, `/new-releases` |
+| `PlayerBoard` | `/now-playing` |
+| `SearchPanel` | `/search` |
+| `WishlistPanel` | `/wishlist` |
+| `WishlistButton` | inside every `GameCard` |
 
 `'use client'` files:
 
-| File | Why it needs the browser |
+| File | What it needs the browser for |
 |---|---|
-| `components/WishlistButton.tsx` | `localStorage` for the saved list and a click handler. |
-| `components/SearchPanel.tsx` | State for the filters and change handlers. The games arrive as props. |
-| `components/WishlistPanel.tsx` | `localStorage` decides which of the passed-in games to show. |
+| `components/WishlistButton.tsx` | `localStorage` holds the saved list, and the button has a click handler. |
+| `components/SearchPanel.tsx` | `useState` for the filters and change handlers. The games arrive as props. |
+| `components/WishlistPanel.tsx` | `localStorage` decides which of the passed-in games to show, and it polls `/api/playercount` for their counts. |
 
-Helper hook in `lib/`: `useWishlist`, only imported by the client files. Stylesheet: `app/globals.css`, with every rule scoped under `.pcg`.
+Helper hooks in `lib/`, imported only by those client files: `useWishlist` (reads and writes `localStorage` through `useSyncExternalStore`) and `useLiveCounts` (calls the route handler and re-asks every 30 seconds). Stylesheet: `app/globals.css`, with every rule scoped under `.pcg`.
 
-## 9. Trade-offs
+## 12. Trade-offs
 
-**`/games` asked on every request (rejected).** Fetching from Strapi on every visit would show a new game the moment I publish it, with no rebuild. I rejected it because the catalogue changes a few times a month, so almost every request would repeat the same 300-entry answer; it would cost a server and a running Strapi for every visit. I would reverse this if I published several times a day, or if rebuilding became a chore I kept forgetting.
+**Player counts as a field in Strapi, rather than a service (rejected — where the data lives).** The alternative was a `playersNow` number on the Game type, updated by a script writing to the content API every minute. It would have given me one data source, no third container, no new setting, and counts on `/games` with no extra request. I rejected it on all three grounds. Scalability: 300 published updates a minute turns an editing system into a write-heavy API, each one creating a revision Strapi keeps for ever. Performance: `/games` is static with an hour's schedule, so the number on screen would routinely be an hour old while claiming to be live. Maintainability: nothing in the admin would tell an editor which fields are safe to touch. I would reverse this if the counts were daily rather than per minute — a daily figure really is content, and Strapi would be its right home.
 
-**Server-side `/search` (rejected).** Filtering on the server would send only matching games to each visitor, so the page would be small. I rejected it because every keystroke would need a request, and the delivered page would be a form with no results until the server answered. The catalogue is small enough to ship once and filter in the browser. I would reverse this if the catalogue grew into the thousands, where shipping all of it becomes the main cost.
+**A scheduled `/now-playing` instead of a server-side one (rejected — when a route asks).** The alternative was `export const revalidate = 60` on `/now-playing`. It would have given me a page a CDN could serve, no fetch on the path of every request, and the service shielded from traffic spikes. I rejected it because a 60-second schedule refreshes only when a visitor arrives after the window, so on a quiet site the number could be hours old with nothing on the page admitting it, and a page headed "Now playing" showing last night's figures is worse than no page at all. It would also have made `npm run build` depend on the service as well as Strapi, so a stopped service would break the build rather than one route. I would reverse it if the page drew enough traffic that the window always expired under load, which would make the stale hour a ceiling rather than the typical case.
 
-**Content location: a CMS now, rather than files in `data/` (accepted).** Moving content to Strapi gives me an editing interface, drafts and image uploads, and the `data/` functions kept the move to one layer. The cost is that the build now depends on Strapi running, and there are two systems to run and back up rather than one repository.
+**The browser calling the service directly instead of through my route handler (rejected — maintainability).** The alternative was letting `WishlistPanel` fetch `http://localhost:4000/players` itself and dropping `app/api/playercount/route.ts`: one less file and one less hop. I rejected it because the address would have to become `NEXT_PUBLIC_PLAYERCOUNT_SERVICE_URL` and the service would have to be reachable from the public internet with CORS configured, which turns an internal container into a public API I did not design; and the `Cache-Control` label would become the service's to set rather than mine, losing me the one control over how hard visitors hit it. I would reverse this only if the service were meant to be a public API in its own right.
 
-**Database: Postgres in Docker, with SQLite as a second way to run the same CMS (accepted).** Strapi supports PostgreSQL, MySQL/MariaDB and SQLite, and no NoSQL database, so MongoDB was never an option. Postgres in the provided Compose setup is how the project is built, demonstrated and marked: a clone comes up with one command and every machine gets the same database. SQLite is there for days when Docker is in the way — one file, no server — and it changes nothing that is committed, because the driver is installed into `cms/node_modules` with `--no-save` and the database file lives in the ignored `cms/.tmp`. The same `a2-content.tar.gz` loads into either, since an export holds entries, images and permissions rather than anything database-specific. The cost is two ways of running one thing, so Section 10 documents both and I tested both.
+## 13. How to Run
 
-## 10. How to Run
+Docker Desktop and Node.js 22 or newer. If another project's Strapi is up, run `docker compose down` there first — never `-v`, which deletes the database volume.
 
-You need Docker Desktop and Node.js 22 or newer. Only one Strapi can run at a time.
-
-The import brings in 300 games with their covers, 6 releases, and the Public role's `find` and `findOne` permissions, so no setting has to be clicked by hand. It does not contain an admin account: the first visit to http://localhost:1337/admin asks you to create one.
-
-### With Docker and Postgres (how the project is built and marked)
-
-```
-git clone --branch assignment2 <repository-url> a2-check
-cd a2-check
+```powershell
 npm ci
-Copy-Item .env.example .env.local
 docker compose up -d --build
 docker compose exec strapi strapi import --file seed/a2-content.tar.gz --force
 docker compose restart strapi
-npx tsc --noEmit
-npm run lint
 npm run build
 npm start
 ```
 
-The first `docker compose up -d --build` takes several minutes: it pulls `node:22-slim` and `postgres:16-alpine`, installs Strapi from the committed lock file, and pre-builds the admin panel. `docker compose logs -f strapi` shows when it prints `Strapi started successfully`. If another project's Strapi is up, run `docker compose down` there first — never `-v`, which deletes the database volume.
-
-### Without Docker, on SQLite (optional, for working on it)
-
-```
-npm ci
-npm run cms:install      # Strapi, from the provided package-lock.json
-npm run cms:setup-local  # once: adds the SQLite driver to cms/node_modules only
-npm run cms:import
-npm run cms              # leave running: Strapi on http://localhost:1337
-```
-
-Then `npm run build` and `npm start` in a second terminal. `npm run cms:setup-local` installs with `--no-save`, so the provided `cms/package.json` and `cms/package-lock.json` are untouched; the database is `cms/.tmp/data.db`, which git ignores. `npm run cms:export` writes the content back out.
-
-What runs where:
-
-| Piece | Where | Address |
-|---|---|---|
-| Next.js front end | Your machine, `npm start` | http://localhost:3000 |
-| Strapi 5.52.1 | Docker service `strapi`, built from `cms/Dockerfile`; or `npm run cms` | http://localhost:1337 |
-| Database | Docker service `strapiDB` (Postgres 16) with the named volume `strapi-data`; or `cms/.tmp/data.db` | Postgres is published on 5432 so a database tool can look at it; Strapi reaches it by the service name `strapiDB` over the compose network |
-
-Settings live in `cms/.env`, which `docker-compose.yml` both reads (`env_file`) and mounts into the container. `DATABASE_HOST` there is `strapiDB`, the compose service name, and the three database credentials match `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` in the compose file.
-
-After any change in the admin, re-export so the repository matches what you see:
-
-```
-docker compose exec strapi strapi export --no-encrypt --file seed/a2-content
-npm run cms:export    # the no-Docker equivalent
-```
-
-Do not use `npm run dev` to check rendering, because it renders every page on every request.
+The site is on http://localhost:3000, Strapi's admin on http://localhost:1337/admin (the first visit asks you to create an account), and the service answers on http://localhost:4000/health.

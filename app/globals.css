@@ -1,108 +1,673 @@
+/* PC Games Catalogue — the whole stylesheet.
+ *
+ * Two conventions, both deliberate:
+ *
+ *  1. Every selector begins with .pcg, the wrapper div in app/layout.tsx. Nothing
+ *     here can leak into a page that does not opt in. That is also why the page
+ *     background and the body margin are set as an inline style in layout.tsx
+ *     rather than here — a rule on body would break the scoping.
+ *  2. The colours are custom properties declared once on .pcg below. Change
+ *     --accent in one place and the buttons, chips, rules and links all follow.
+ *
+ * Sections, in order: variables and shell, navigation, headings, hero, card grid,
+ * releases, player board, search, misc.
+ *
+ * One rule to be careful with: .card-grid's breakpoints decide how wide a cover is
+ * drawn, and components/GameCard.tsx repeats those widths in its sizes attribute
+ * so the browser can pick the right image file. Change the grid and that value has
+ * to change too, or the covers start downloading at the wrong size.
+ */
+
 .pcg {
-  font-family: system-ui, sans-serif;
-  color: #1a1a1a;
-  max-width: 960px;
+  --ink: #0c0e13;
+  --surface: #151921;
+  --raised: #1d232d;
+  --line: #262e3a;
+  --line-soft: #1e242e;
+  --text: #e8ebf1;
+  --muted: #95a0b2;
+  --dim: #6b7585;
+  --accent: #f0b429;
+  --accent-ink: #1a1405;
+  --live: #3ddc97;
+  --great: #3ddc97;
+  --good: #9ad455;
+  --ok: #f0b429;
+  --mixed: #e8743b;
+
+  background: var(--ink);
+  color: var(--text);
+  min-height: 100vh;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+.pcg .shell {
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 0 1rem 3rem;
-  line-height: 1.5;
-}
-
-.pcg .site-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  padding: 1rem 0;
-  border-bottom: 1px solid #ddd;
-}
-
-.pcg .site-nav a {
-  color: #1a4fd6;
-  text-decoration: none;
-  font-weight: 600;
-}
-
-.pcg .site-nav a:hover {
-  text-decoration: underline;
+  padding: 0 1.5rem;
 }
 
 .pcg .main {
-  padding-top: 1rem;
+  padding: 2rem 0 5rem;
+}
+
+/* ---------------------------------------------------------------- navigation */
+
+.pcg .site-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(12, 14, 19, 0.88);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+
+.pcg .site-nav .shell {
+  display: flex;
+  align-items: center;
+  gap: 1.75rem;
+  flex-wrap: wrap;
+  padding-top: 0.85rem;
+  padding-bottom: 0.85rem;
+}
+
+.pcg .brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  text-decoration: none;
+  color: var(--text);
+  margin-right: auto;
+}
+
+.pcg .brand-mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: linear-gradient(145deg, var(--accent), #e0761f);
+  color: var(--accent-ink);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.pcg .brand-name {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.pcg .brand-name span {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.pcg .nav-links {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.pcg .nav-links a {
+  display: inline-block;
+  padding: 0.4rem 0.75rem;
+  border-radius: 999px;
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.pcg .nav-links a:hover {
+  color: var(--text);
+  background: var(--raised);
+}
+
+/* ---------------------------------------------------------------- headings */
+
+.pcg .page-header {
+  margin-bottom: 1.5rem;
 }
 
 .pcg .page-header h1 {
-  margin: 0 0 0.25rem;
+  margin: 0 0 0.35rem;
+  font-size: clamp(1.7rem, 1.2rem + 1.6vw, 2.4rem);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
 }
 
-.pcg .produced-at {
-  font-size: 0.85rem;
-  color: #555;
+.pcg .page-header p {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--muted);
 }
 
+.pcg h2 {
+  font-size: 1.15rem;
+  letter-spacing: -0.01em;
+  margin: 0 0 0.9rem;
+}
+
+.pcg a {
+  color: var(--accent);
+}
+
+/* ---------------------------------------------------------------- hero */
+
+.pcg .hero {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background:
+    radial-gradient(900px 300px at 12% -20%, rgba(240, 180, 41, 0.18), transparent 60%),
+    linear-gradient(160deg, var(--surface), #10141b 70%);
+  padding: 2.5rem 2rem;
+  margin-bottom: 2rem;
+}
+
+.pcg .hero h1 {
+  margin: 0 0 0.6rem;
+  font-size: clamp(1.9rem, 1.2rem + 2.4vw, 3rem);
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+}
+
+.pcg .hero p {
+  margin: 0 0 1.5rem;
+  max-width: 54ch;
+  color: var(--muted);
+  font-size: 1.02rem;
+}
+
+.pcg .hero-actions {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.pcg .button {
+  display: inline-block;
+  padding: 0.6rem 1.1rem;
+  border-radius: 10px;
+  font-weight: 650;
+  font-size: 0.94rem;
+  text-decoration: none;
+  border: 1px solid transparent;
+}
+
+.pcg .button-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.pcg .button-primary:hover {
+  background: var(--accent-soft, #ffd98a);
+}
+
+.pcg .button-ghost {
+  border-color: var(--line);
+  color: var(--text);
+  background: var(--surface);
+}
+
+.pcg .button-ghost:hover {
+  border-color: var(--dim);
+}
+
+.pcg .stat-row {
+  display: flex;
+  gap: 2.25rem;
+  flex-wrap: wrap;
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line-soft);
+}
+
+.pcg .stat strong {
+  display: block;
+  font-size: 1.6rem;
+  letter-spacing: -0.02em;
+}
+
+.pcg .stat span {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+/* ---------------------------------------------------------------- card grid */
+
+/* Column widths are fixed by these breakpoints, which is what the sizes value
+   on every cover describes. Change one and the other has to change with it. */
 .pcg .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 1rem;
+  gap: 1.25rem;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 560px) {
+  .pcg .card-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 860px) {
+  .pcg .card-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (min-width: 1160px) {
+  .pcg .card-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
 }
 
 .pcg .game-card {
-  border: 1px solid #ddd;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.pcg .game-card:hover {
+  border-color: #3a4454;
+}
+
+.pcg .cover {
+  position: relative;
+  background: #0f1319;
+  line-height: 0;
+}
+
+.pcg .cover img {
+  display: block;
+}
+
+.pcg .cover-empty {
+  aspect-ratio: 2 / 3;
+  display: grid;
+  place-items: center;
+  color: var(--dim);
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.pcg .score {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  min-width: 2.4rem;
+  padding: 0.2rem 0.45rem;
   border-radius: 8px;
-  padding: 0.75rem 1rem;
+  text-align: center;
+  font-size: 0.88rem;
+  font-weight: 800;
+  /* .cover sets line-height: 0 to kill the gap under the image; the badge has
+     to set its own or the number is clipped. */
+  line-height: 1.5;
+  color: #0c0e13;
+  background: var(--ok);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
 }
 
-.pcg .game-card h3 {
-  margin: 0 0 0.25rem;
+.pcg .score-great { background: var(--great); }
+.pcg .score-good { background: var(--good); }
+.pcg .score-ok { background: var(--ok); }
+.pcg .score-mixed { background: var(--mixed); color: #fff; }
+
+.pcg .card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.9rem 0.95rem 1rem;
+  flex: 1;
 }
 
-.pcg .game-meta {
-  font-size: 0.85rem;
-  color: #555;
-  margin: 0 0 0.5rem;
+.pcg .card-body h3 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.pcg .card-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  color: var(--dim);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.pcg .card-meta .dot::before {
+  content: "·";
+  margin-right: 0.5rem;
+}
+
+.pcg .pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.pcg .pill {
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  font-size: 0.72rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.pcg .pill-coop {
+  color: var(--accent);
+  border-color: rgba(240, 180, 41, 0.35);
+  background: rgba(240, 180, 41, 0.08);
+}
+
+.pcg .card-body p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+  flex: 1;
 }
 
 .pcg .wishlist-button {
+  margin-top: 0.3rem;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 650;
   cursor: pointer;
-  padding: 0.35rem 0.75rem;
+}
+
+.pcg .wishlist-button:hover:enabled {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .pcg .wishlist-button:disabled {
+  opacity: 0.5;
   cursor: default;
-  opacity: 0.6;
 }
 
+/* ---------------------------------------------------------------- releases */
+
 .pcg .release-list ul {
-  padding-left: 1.25rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
 }
 
 .pcg .release-list li {
-  margin-bottom: 0.75rem;
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 1rem;
+  align-items: start;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
 }
 
 .pcg .release-date {
-  color: #555;
+  display: grid;
+  place-items: center;
+  padding: 0.35rem 0;
+  border-radius: 9px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+  line-height: 1.25;
+  text-align: center;
 }
 
-.pcg .tools-banner {
-  background: #f3f4f6;
-  border-left: 4px solid #1a4fd6;
-  padding: 0.5rem 0.75rem;
+.pcg .release-body strong {
+  display: block;
+  font-size: 0.98rem;
+}
+
+.pcg .release-body span {
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+/* ---------------------------------------------------------------- player board */
+
+.pcg .board {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.pcg .board-row {
+  display: grid;
+  grid-template-columns: 2rem 56px 1fr auto;
+  gap: 0.9rem;
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.6rem 0.9rem;
+}
+
+.pcg .board-rank {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--dim);
+  text-align: right;
+}
+
+.pcg .board-thumb {
+  border-radius: 6px;
+  overflow: hidden;
+  line-height: 0;
+  background: #0f1319;
+}
+
+.pcg .board-thumb img {
+  display: block;
+}
+
+.pcg .board-title {
+  min-width: 0;
+}
+
+.pcg .board-title strong {
+  display: block;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pcg .board-bar {
+  display: block;
+  max-width: 460px;
+  height: 4px;
+  margin-top: 0.35rem;
+  border-radius: 999px;
+  background: var(--raised);
+  overflow: hidden;
+}
+
+.pcg .board-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), #e0761f);
+}
+
+.pcg .board-count {
+  text-align: right;
+}
+
+.pcg .board-count strong {
+  display: block;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.pcg .board-count span {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.pcg .served-by {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.pcg .live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--live);
+  box-shadow: 0 0 0 3px rgba(61, 220, 151, 0.16);
+}
+
+.pcg code {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.86em;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 0.05rem 0.35rem;
+  color: var(--accent);
+}
+
+/* ---------------------------------------------------------------- search */
+
+.pcg .toolbar {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.pcg .field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.pcg .field label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.pcg .field input[type="text"],
+.pcg .field select {
+  min-width: 13rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--ink);
+  color: var(--text);
+  font: inherit;
   font-size: 0.9rem;
 }
 
-.pcg .search-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  align-items: end;
-  margin-bottom: 0.5rem;
+.pcg .field input[type="text"]:focus,
+.pcg .field select:focus {
+  outline: 2px solid rgba(240, 180, 41, 0.5);
+  outline-offset: 1px;
 }
 
-.pcg .search-controls label {
+.pcg .check {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+  align-items: center;
+  gap: 0.45rem;
+  padding-bottom: 0.55rem;
+  font-size: 0.9rem;
+  color: var(--muted);
 }
 
-.pcg .search-count {
-  color: #555;
+.pcg .result-count {
+  margin: 0 0 1rem;
+  font-size: 0.85rem;
+  color: var(--dim);
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- misc */
+
+.pcg .produced-at {
+  display: inline-block;
+  margin: 0 0 1.5rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px dashed var(--line);
+  border-radius: 9px;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.76rem;
+  color: var(--dim);
+}
+
+.pcg .produced-at time {
+  color: var(--muted);
+}
+
+.pcg .notice {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.pcg .tools-banner {
+  margin-bottom: 1.25rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.pcg .section {
+  margin-top: 2.5rem;
 }

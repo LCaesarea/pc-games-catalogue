@@ -51,3 +51,6 @@ cms/public/uploads/*
 !cms/.env
 !.env
 !.env.example
+
+# Assignment 3: the service's dependencies
+services/*/node_modules

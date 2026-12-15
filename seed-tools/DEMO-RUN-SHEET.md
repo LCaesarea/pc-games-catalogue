@@ -1,172 +1,192 @@
-# Demo run-sheet — the 15 checklist rows in order
+# Demo run-sheet — the 16 checklist rows, in order
 
-Target 10 to 11 minutes; the hard limit is 12. You are a group of one, so write your own name in the Presenter column of every row, and say your name once at the start.
+15 minutes maximum. A group of one, so say your name at the start and write **Ackeem Thomas** in the Presenter column of every row.
+
+Row 8 is the only one that needs planning: it makes you wait out an hour. Read it before you start recording and decide where your cut goes.
 
 ## Before you press record
 
-Terminal 1 — Strapi, left running the whole time and **kept visible on screen**: it prints one line per request, which is the cleanest proof in rows 7 and 8.
-
 ```powershell
-docker compose up -d
-docker compose logs -f strapi        # wait for "Strapi started successfully", then Ctrl+C
-```
-
-Without Docker, that terminal is instead:
-
-```powershell
-npm run cms                          # leave it running; wait for "Strapi started successfully"
-```
-
-Either way Strapi answers on http://localhost:1337 and the rest of the demo is identical. Row 2 is the one row that needs the containers.
-
-Terminal 2 — the site. **Stop any `npm start` that is already running first** (Ctrl+C in its terminal), or you will be looking at the previous build and wondering why nothing changed:
-
-```powershell
+docker compose up -d --build
+docker compose logs -f strapi      # wait for "Strapi started successfully", then Ctrl+C
 Remove-Item -Recurse -Force .next
 npm run build
 npm start
 ```
 
-Tabs to have open: http://localhost:3000, http://localhost:1337/admin (already signed in), http://localhost:1337/api/games?populate=cover, and VS Code with `ARCHITECTURE.md`.
+**Close any other `npm start` first.** If one is still running, the new one silently fails to take port 3000 and you will be filming the previous build.
 
-Never `npm run dev` — row 5 asks the marker to see `next start` in the terminal.
+Tabs to have open: the site, http://localhost:1337/admin signed in, http://localhost:4000/health, and VS Code with `ARCHITECTURE.md`.
 
 ---
 
-## Row 1 — type check and linter (30s)
-
-In a terminal that is not running the server:
+### 1 — Type check and linter (30s)
 
 ```powershell
 npx tsc --noEmit
 npm run lint
 ```
 
-Say: both finish with no output, so no errors and no warnings.
+Both finish with nothing listed. Say so out loud: no errors, no warnings.
 
-## Row 2 — containers and content (1m)
+### 2 — The containers (45s)
 
 ```powershell
 docker compose ps
 ```
 
-Two containers, `strapi` and `strapiDB`, both running. Then the admin at http://localhost:1337/admin → Content Manager → Game (300 entries) and Release (6). Scroll so the marker sees entries, and that each says **Published**.
+Three containers: `strapi`, `strapiDB` and `playercount`. Point at the PORTS column for `playercount` and read the published port aloud — `4000->4000/tcp`.
 
-If you are running Strapi with `npm run cms` instead, you cannot show containers. Show the `npm run cms` terminal and `docker-compose.yml` open in VS Code, and say: Strapi runs from the `cms/` project committed in this repository, the Compose file and `cms/Dockerfile` are in the repository too, and the marker's clone-and-run flow uses them. Then do the Content Manager half of the row as above. This is the only row Docker affects.
-
-## Row 3 — the Public role (30s)
-
-Settings → Users & Permissions → Roles → Public. Expand **Game**: `find` and `findOne` ticked, nothing else. Same for **Release**.
-
-## Row 4 — the production build (1m)
+### 3 — The production build (1m 15s)
 
 ```powershell
 Remove-Item -Recurse -Force .next
 npm run build
 ```
 
-Read the route table out loud against Section 3 of `ARCHITECTURE.md`: `○` on `/`, `/games`, `/search`, `/wishlist` means static; `ƒ` on `/new-releases` means server-rendered on demand.
+Show the delete command running, then the full route table. Read every symbol against section 3 of `ARCHITECTURE.md`:
 
-## Row 5 — the production server (20s)
+- `○` on `/`, `/games`, `/search`, `/wishlist` — static, and each shows **1h** in the Revalidate column, which is `revalidate = 3600` printed as a duration
+- `ƒ` on `/new-releases` and `/now-playing` — server-rendered on demand
+- `ƒ` on `/api/playercount` — the route handler
+
+### 4 — The server and the navigation model (1m 15s)
 
 ```powershell
 npm start
 ```
 
-Point at the terminal: it says `next start`, not `next dev`. Open http://localhost:3000.
+Point at the terminal: it says `next start`, not `next dev`. Then F12 → Network → tick **Preserve log** → click the **Doc** filter. Hard reload the home page: one row, type `document`. Now click every link in the nav — Games, Now playing, New releases, Search, Wishlist, Home. **No new rows appear.** Say: single-page application; in an MPA every one of those clicks would add a document request. Press F5 once to show what a real document request looks like.
 
-## Row 6 — navigation model (1m)
+### 5 — The service on its own (1m)
 
-The claim: this is a single-page application. The proof: after the first page load, clicking a link never makes the browser ask for a new HTML document.
+Three addresses, in this order:
 
-1. Open http://localhost:3000 and press **F12** → **Network** tab.
-2. Tick **Preserve log** (top of the Network panel). Without it the list can clear under you.
-3. Click the **Doc** filter button. That narrows the list to HTML document requests, which is exactly what row 6 is about.
-4. Press **Ctrl+Shift+R** (hard reload). **One** row appears: name `localhost`, Type `document`, Status 200. Say: "that is the browser asking the server for a page — it happens once."
-5. Now click through every route using the nav bar: **Games → New releases → Search → Wishlist → Home**. Watch the Doc list the whole time. **No new rows appear.** Say: "five routes, no new document request. In a multi-page application every one of those clicks would add a row here."
-6. Switch the filter from **Doc** to **Fetch/XHR**. Now you see the requests navigation *does* make — URLs ending in `?_rsc=…`. Say: "Next.js fetches just the data for the next screen and swaps it in. That is the single-page part."
-7. Finish the contrast: press **F5** while on any route, then look at **Doc** again. A second document row appears. Say: "that is what an MPA does on every click; here it only happens when I force a reload."
+1. http://localhost:4000/health — JSON with `instance`
+2. http://localhost:4000/players?slugs=hades,celeste — the counts, with `instance` and `servedAt`
+3. http://localhost:4000/players — **400**, and read the body: it names `slugs` and gives an example
 
-Two things that will otherwise confuse you on camera:
+### 6 — A server-side route showing the service (1m)
 
-- `_rsc` requests can appear **before** you click, because Next prefetches links as they come into view. Harmless, and still not document requests.
-- Make sure all five routes genuinely get visited — the row requires it.
+Go to `/now-playing`. **Ctrl+U** for View Source and Ctrl+F for a player count — it is in the delivered HTML. Back on the page, reload three times: the **Produced at** line changes every single time.
 
-## Row 7 — a static route that reads Strapi (45s)
+### 7 — The route handler (1m 15s)
 
-Use **`/games`**. Two things have to land: Strapi's content is in the delivered HTML, and the page was produced once rather than per request.
+Open `/api/playercount?slugs=hades,celeste`. With the Network tab open, select the request and show **Response Headers**:
 
-1. On `/games`, press **Ctrl+U** for View Source. Say what this is: the HTML the server sent, before any JavaScript ran — not the Elements tab, which shows the live page afterwards.
-2. **Ctrl+F** in that view and search `Hades`. Found. Search `Fight out of the Underworld` — the description text. Found. Say: "that text lives in Strapi, and it is already in the HTML, so a visitor with JavaScript switched off still sees the catalogue."
-3. Search `Produced at` and read the timestamp aloud.
-4. Back on the page, reload three times (**Ctrl+R**, three times), pointing at the Produced at line each time. It does not move. Say: "this HTML was produced once, when I ran `npm run build` — the timestamp is the build time."
-5. The strongest proof is in Terminal 1: while you reload, **Strapi prints nothing**. No `GET /api/games` lines appear. Say: "the site isn't asking Strapi at all. It asked once, during the build."
+- `cache-control: public, max-age=15, s-maxage=30` — the value in section 8 of `ARCHITECTURE.md`
+- the body is the service's JSON, `instance` included
 
-## Row 8 — a server-side route that reads Strapi (45s)
+Then open `/api/playercount` with no parameter: **400**, answered without troubling the service.
 
-Use **`/new-releases`**. Same two things, opposite answers.
+### 8 — The rebuild schedule (2m 30s on camera; the hour costs you almost nothing)
 
-1. **Ctrl+U** on `/new-releases`, **Ctrl+F** for `Planet Zoo 2`. Found — so this content comes from Strapi and is in the delivered HTML too. Say: "server-side rendering still sends finished HTML; the difference is when it is produced."
-2. Search `Produced at`, note the time, then reload three times. **It changes every single time**, down to the second.
-3. Terminal 1 again: each reload prints a new line, `http: GET /api/releases (4 ms) 200`. Say: "one request to Strapi per visit — three reloads, three lines. The static route printed none."
-4. Say why this route and not the others: open `app/new-releases/page.tsx` and point at `export const dynamic = "force-dynamic"`. The page sorts releases into "out now" and "coming up" against today's date, which a build cannot know in advance.
+**The hour starts when `npm run build` finishes, not when you edit Strapi and not when
+you first open the page.** Tested: a page built with a 60-second schedule, left alone
+with no request at all, answered `STALE` on the very first request 78 seconds later.
+So the hour runs while you film everything else, and you spend almost none of it waiting.
 
-## Row 9 — a client-side route (20s)
+Note the clock time when `npm run build` finishes. That plus one hour is your mark.
 
-Write **N/A** in the checklist and say so out loud, with the reason: no route in the map is client-side rendered. Every route's content comes from Strapi through a server component.
+**Straight after the build, while the clock runs (film this now):**
 
-**Do not offer `/wishlist` as the client-side example.** Its View Source *does* contain the game data — the server page passes the games to the client component as props, and those props are serialized into the HTML. If the marker searches `Hades` in `/wishlist` source, they will find it, and row 9 asks for text that is *not* in View Source. That would read as a wrong claim.
+1. Open `/` with F12 → Network. Select the document request: `x-nextjs-cache: HIT`.
+2. In the Strapi admin: Content Manager → Release → **Planet Zoo 2** → change the note
+   → **Save** → **Publish**. A release is the entry to pick: the home page shows the
+   three nearest ones at the top, so the change is impossible to miss on camera. A game
+   would mean hunting one card out of 300.
+3. Reload `/` once: **old note, still `HIT`**. Say it out loud — the window has not
+   expired, so Next.js is still serving the copy it made at build time.
 
-If you want to spend the twenty seconds showing the browser-side behaviour anyway, frame it accurately:
+**Now film rows 1 to 7 and 9 to 16.** That is about twelve minutes of video, and the
+hour passes underneath it.
 
-1. On `/games`, click **Save to wishlist** on one or two games.
-2. Go to `/wishlist` — the saved cards appear.
-3. **Ctrl+U** and **Ctrl+F** for `Loading your wishlist`. It is there. The saved cards are not.
-4. Say: "the server had no way to know which games this visitor saved — that list lives in `localStorage` and is decided in the browser. The catalogue it picks from, though, came from Strapi at build time, so the route itself is static."
+**After your mark (film this):**
 
-## Row 10 — a content change (1m 30s, the one to rehearse)
+4. Reload `/`: **old note, old Produced at line, `x-nextjs-cache: STALE`**. That request
+   just started the rebuild behind you.
+5. Count to five, then reload again: **new note, new Produced at line, `HIT`**. In the
+   test the regenerated page was ready 8 seconds later; yours re-fetches 300 games from
+   Strapi, so give it a few seconds. Reloading instantly can catch it mid-rebuild.
 
-With `npm start` still running, in the admin open **Release → Planet Zoo 2**, change the **note**, click **Save**, then **Publish**.
+Say the sentence while step 4 is on screen: nothing runs on a timer, the stored page is
+only checked when a request arrives, and the visitor who triggers the rebuild is not the
+one who sees the result.
 
-- Reload `/new-releases` (server-side): the new text is there immediately.
-- Reload `/` (static): the same release still shows the old text, because the page was built before the edit.
+**The one trap.** Once the hour is up, the *first* visit to `/` consumes the STALE —
+whoever makes it. If you are still filming other rows past your mark, do not click Home,
+because row 4 walks the navigation and that counts. Either finish the other rows inside
+the hour, or stay off `/` until the camera is rolling for step 4.
 
-Then, in terminal 2: Ctrl+C to stop the server, and
-
-```powershell
-Remove-Item -Recurse -Force .next
-npm run build
-npm start
-```
-
-Reload both: now both show the new text. Say the sentence that explains it — a static route asks Strapi once, at build time; a server-side route asks on every request.
-
-Afterwards, put the note back and re-export so the repository matches:
+### 9 — A stopped service (1m 15s)
 
 ```powershell
-docker compose exec strapi strapi export --no-encrypt --file seed/a2-content
+docker compose stop playercount
 ```
 
-## Row 11 — an image from Strapi (45s)
+- `/now-playing` — an error page
+- `/api/playercount?slugs=hades` — **503**, with JSON naming the problem
+- `/games` — still served, completely unaffected
 
-DevTools → Network → filter **Img** → reload `/games`. Click the first request: the URL is `/_next/image?url=http%3A%2F%2Flocalhost%3A1337%2Fuploads%2F…`, status 200. Then show the two commented settings in `next.config.ts` and say what `dangerouslyAllowLocalIP` is for and why it would be wrong on a deployed site.
-
-## Row 12 — Lighthouse (1m)
-
-Show Section 7 of `ARCHITECTURE.md` with your three scores and the median filled in, then run one Lighthouse report on `/games` in an incognito window against `npm start`. Name the Diagnostics item you wrote about and say whether Report 2's "Avoid an excessive DOM size, about 1,500 elements" prediction held.
-
-## Row 13 — the difference between tags (1m)
+Show the table in section 7 of `ARCHITECTURE.md` and match all three. Then:
 
 ```powershell
-git diff --stat assignment1 assignment2 -- app components
+docker compose start playercount
 ```
 
-Eight files. Walk the list against the table in Section 6 of `ARCHITECTURE.md`, and say which part of Report 1's prediction was right and which was wrong.
+### 10 — Cache-Control labels (1m 15s)
 
-## Row 14 — changes since Report 2 (45s)
+Put section 8 of `ARCHITECTURE.md` on screen, then read the live `Cache-Control` in the Network tab for each address in the table:
 
-Section 4 of `ARCHITECTURE.md` on screen. The clearest one: Report 2 called `/wishlist` client-side, and it became static because a client component cannot call `data/` — `STRAPI_URL` is not a `NEXT_PUBLIC_` setting — so a server page fetches and passes the games down as props.
+| Address | Expect |
+|---|---|
+| `/`, `/games`, `/search`, `/wishlist` | `s-maxage=3600, stale-while-revalidate=31532400` |
+| `/new-releases`, `/now-playing` | `private, no-cache, no-store, max-age=0, must-revalidate` |
+| `/api/playercount` (200) | `public, max-age=15, s-maxage=30` |
+| `/api/playercount` (400 and 503) | `no-store` |
+| a file under `/_next/static/` | `public, max-age=31536000, immutable` |
 
-## Row 15 — one trade-off (45s)
+### 11 — Three copies (1m)
 
-Section 9 on screen. The strongest is content location: content moved out of `data/` into Strapi, which bought an editing interface, drafts and image uploads, and cost a build that now depends on Strapi running and a second system to run and back up. Say what would make you reverse it.
+```powershell
+docker compose up -d --scale playercount=3
+docker compose ps
+```
+
+Three `playercount` containers. Open http://localhost:4000/health, http://localhost:4001/health and http://localhost:4002/health — **three different `instance` values**. Read them out; they are the container ids.
+
+### 12 — Which copy the site uses (1m 15s)
+
+With all three still running, open `/api/playercount?slugs=hades` five times and read `instance` each time: **the same value every time**.
+
+Use **Ctrl+F5** or tick *Disable cache* in the Network tab for those five. The handler's own `max-age=15` means an ordinary reload inside 15 seconds may be served from the browser's cache rather than reaching the server at all — true, but it proves nothing about which copy answered.
+
+Then open `.env.local` and point at the line: `PLAYERCOUNT_SERVICE_URL=http://localhost:4000`. One address, so every request goes to whichever copy holds port 4000, and the other two sit idle. Match it to section 9 of `ARCHITECTURE.md`, then:
+
+```powershell
+docker compose up -d --scale playercount=1
+```
+
+### 13 — Images (1m 15s)
+
+On `/games`: **Ctrl+U**, then Ctrl+F for `as="image"` — **1 occurrence**, the preload for the one cover marked `priority`.
+
+Then reload with the Network tab filtered to **Img** and select the first cover: **11,580 bytes** (about 11.6 KB), matching the "after" row in section 10 of `ARCHITECTURE.md`. Read the `sizes` value out of `components/GameCard.tsx` and match its last branch — `271px` — to the CSS box: the `.shell` is 1200 px wide with 1.5 rem padding, four columns with 20 px gaps leave 273 px a column, and the card's 1 px border leaves 271 px.
+
+### 14 — The difference between tags (1m 15s)
+
+```powershell
+git diff --stat assignment2 assignment3 -- app components
+```
+
+Nineteen files. Walk the table in section 6 of `ARCHITECTURE.md`, which groups them: five changed for the service and the schedule, one for `sizes`, five for the redesign, and eight only gained comments. Then match them against the Report 3 prediction — it got eight right, named one file I did not build, and missed the redesign entirely.
+
+### 15 — Changes since Report 3 (1m)
+
+Section 4 of `ARCHITECTURE.md` on screen. The clearest one to explain: Report 3 called the setting `PLAYERS_URL` and the handler `/api/players`, and both were renamed to `PLAYERCOUNT_SERVICE_URL` and `/api/playercount` because Assignment 3 requires the form `<NAME>_SERVICE_URL` and `app/api/<name>/route.ts`.
+
+If you would rather show acting on feedback: the same table records the two corrections from the Report 3 feedback — the route table prints `1h` rather than `3600`, and section 10 now names the `sizes` string that replaces the `100vw` branch.
+
+### 16 — One trade-off (1m)
+
+Section 12 of `ARCHITECTURE.md`. The strongest is the first: player counts as a field in Strapi, updated by a script every minute. Rejected on all three grounds — 300 published updates a minute, a number that would still be an hour old on a scheduled page, and an admin where nothing tells an editor which fields are safe. Reverse it if the counts became daily, because a daily figure really is content.

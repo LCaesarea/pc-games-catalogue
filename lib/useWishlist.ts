@@ -1,3 +1,15 @@
+// useWishlist — reads and writes the saved-games list in localStorage.
+//
+// useSyncExternalStore is used rather than useState because localStorage is
+// shared state outside React: two GameCards and the WishlistPanel all read the
+// same list, and a change in one has to reach the others. The custom event does
+// that within the tab; the storage event covers other tabs.
+//
+// The important detail for the rest of the application: slugs is null on the
+// server and on the very first browser render, and only becomes an array once
+// localStorage has been read. Components use that null to show a loading state
+// instead of briefly rendering an empty wishlist that is not empty.
+
 import { useMemo, useSyncExternalStore } from "react";
 
 const KEY = "pc-games-wishlist";

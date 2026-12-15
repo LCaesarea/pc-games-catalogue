@@ -1,3 +1,8 @@
+// PageHeader — the title and one-line description at the top of a route.
+//
+// Deliberately dumb: it takes two strings and renders them. Every route uses it
+// so the heading hierarchy stays the same from page to page (one <h1> each).
+
 type PageHeaderProps = {
   title: string;
   intro: string;

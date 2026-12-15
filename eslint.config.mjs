@@ -14,7 +14,12 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Not our application code, and all three would fail these rules for
+    // reasons that do not matter: cms/ is Strapi's own scaffold, services/ is
+    // plain CommonJS Node with require(), and seed-tools/ is one-off scripts.
+    // Linting them would mean fighting the linter instead of the code.
     "cms/**",
+    "services/**",
     "seed-tools/**",
   ]),
 ]);
